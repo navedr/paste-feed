@@ -112,9 +112,13 @@ dependencies, and checks `/api` for health. Put it behind an HTTPS reverse proxy
 for browser clipboard and push notification support; forward `/ws` WebSocket
 upgrades as well as ordinary HTTP traffic.
 
-`docker-compose.yml` is the alternative configuration for the prebuilt
-`navedrangwala/paste-feed:latest` image. Building locally does not update that
-registry image.
+`docker-compose.yml` runs the published image, `ghcr.io/navedr/paste-feed:latest`.
+GitHub Actions tests and publishes it on every push to `main`, along with a
+`sha-<commit>` tag for going back to an earlier version. To update a server:
+
+```sh
+docker compose pull && docker compose up -d
+```
 
 ### Environment variables
 

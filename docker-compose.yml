@@ -1,6 +1,6 @@
 services:
   paste-feed:
-    image: navedrangwala/paste-feed:latest
+    image: ghcr.io/navedr/paste-feed:latest
     restart: unless-stopped
     environment:
       - FEED_DATA_DIR=/data
