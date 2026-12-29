@@ -1,5 +1,6 @@
-# Build UI and server with the locked dependency tree.
-FROM node:22-alpine AS build
+# Build UI and server with the locked dependency tree. This runs on the build machine's own
+# architecture (esbuild crashes under emulation); the output is plain JavaScript.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci --legacy-peer-deps
