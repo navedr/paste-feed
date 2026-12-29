@@ -34,7 +34,9 @@ class FeedConnector {
 
                 .catch(e => {
                     console.log(e);
-                    reject(new FeedError(e.status, "Server Unavailable"));
+                    reject(new FeedError(e.status, e.status === 403
+                        ? "This feed doesn't exist. New feeds can only be created from your home network."
+                        : "Server Unavailable"));
                 });
         });
     }
@@ -58,7 +60,7 @@ class FeedConnector {
     }
     async GetItem(item: FeedItem): Promise<string> {
         return new Promise((resolve, reject) => {
-            Y.get("/feeds/" + encodeURIComponent(item.feed.name) + "/items/" + item.name)
+            Y.get("/feeds/" + encodeURIComponent(item.feed.name) + "/items/" + encodeURIComponent(item.name))
                 .then(i => {
                     resolve(i as string);
                 })
@@ -205,6 +207,10 @@ class FeedConnector {
             //     reject(new FeedError(e.status, "Server Unavailable"))
             // })
         });
+    }
+    async IsSubscribed(feedName: string, endpoint: string): Promise<boolean> {
+        const path = "/feeds/" + encodeURIComponent(feedName) + "/subscription/status";
+        return ((await Y.post(path, { endpoint })) as { subscribed: boolean }).subscribed;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async RemoveSubscription(feedName: string, subscription: any): Promise<boolean> {

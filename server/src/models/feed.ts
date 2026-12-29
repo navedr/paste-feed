@@ -5,8 +5,8 @@ import { FeedConfig } from './feedConfig.js';
 import {
   type PublicFeed,
   type PublicFeedItem,
+  type PushSubscription,
   type NotificationSettings,
-  type FileTypeInfo,
   getItemType,
 } from './types.js';
 import {
@@ -15,12 +15,10 @@ import {
   InvalidSecretError,
   IncorrectSecretError,
   ItemNotFoundError,
-  ItemEmptyError,
   InvalidFeedItemError,
 } from '../utils/errors.js';
+import { availableName, isInternalFile, safeFileName } from '../utils/fileNames.js';
 import { sendPushNotification } from '../services/pushNotifications.js';
-
-const INTERNAL_FILES = new Set(['secret', 'pin', 'config.json']);
 
 export class Feed {
   path: string;
@@ -78,12 +76,13 @@ export class Feed {
     const items: PublicFeedItem[] = [];
 
     for (const entry of entries) {
-      if (INTERNAL_FILES.has(entry.name)) continue;
+      if (isInternalFile(entry.name)) continue;
 
       const stat = fs.statSync(path.join(this.path, entry.name));
       const item: PublicFeedItem = {
         name: entry.name,
         date: stat.mtime.toISOString(),
+        size: stat.size,
         type: getItemType(entry.name),
         feed: { name: this.name() },
       };
@@ -110,7 +109,7 @@ export class Feed {
   }
 
   getPublicItem(itemName: string): PublicFeedItem {
-    if (INTERNAL_FILES.has(itemName)) {
+    if (isInternalFile(itemName)) {
       throw new InvalidFeedItemError();
     }
 
@@ -127,6 +126,7 @@ export class Feed {
     const item: PublicFeedItem = {
       name: itemName,
       date: stat.mtime.toISOString(),
+      size: stat.size,
       type: getItemType(itemName),
       feed: { name: this.name(), secret: this.config.secret },
     };
@@ -138,23 +138,16 @@ export class Feed {
     return item;
   }
 
-  getItemData(itemName: string): Buffer {
-    if (itemName.includes('../')) {
+  /** Absolute path of a stored item, for streaming it to a client. */
+  getItemPath(itemName: string): string {
+    const filePath = path.resolve(this.path, itemName);
+    if (path.dirname(filePath) !== path.resolve(this.path) || isInternalFile(itemName)) {
       throw new ItemNotFoundError(itemName);
     }
-
-    const safeName = path.join('/', itemName);
-    const filePath = path.join(this.path, safeName);
-
-    if (INTERNAL_FILES.has(path.basename(filePath))) {
+    if (!fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
       throw new ItemNotFoundError(itemName);
     }
-
-    try {
-      return fs.readFileSync(filePath);
-    } catch {
-      throw new ItemNotFoundError(itemName);
-    }
+    return filePath;
   }
 
   isSecretValid(secret: string): void {
@@ -174,39 +167,11 @@ export class Feed {
     }
   }
 
-  addItem(contentType: string, filename: string, buffer: Buffer): void {
-    const mimeInfos: Record<string, FileTypeInfo> = {
-      'image/png': { fileExtension: 'png', fileNameTemplate: 'Pasted Image' },
-      'image/jpeg': { fileExtension: 'jpg', fileNameTemplate: 'Pasted Image' },
-      'text/plain': { fileExtension: 'txt', fileNameTemplate: 'Pasted Text' },
-    };
-
-    let info = mimeInfos[contentType];
-    if (!info) {
-      const ext = path.extname(filename);
-      info = {
-        fileExtension: ext.slice(1),
-        fileNameTemplate: filename.slice(0, filename.length - ext.length),
-      };
-    }
-
-    if (buffer.length === 0) {
-      throw new ItemEmptyError();
-    }
-
-    let fileIndex = 0;
-    let finalName: string;
-    while (true) {
-      const suffix = fileIndex > 0 ? ` ${fileIndex}` : '';
-      finalName = `${info.fileNameTemplate}${suffix}`;
-      const matches = fs.readdirSync(this.path).filter(name => name.startsWith(finalName + '.'));
-      if (matches.length === 0) break;
-      fileIndex++;
-    }
-
-    const fullName = `${finalName!}.${info.fileExtension}`;
-    const filePath = path.join(this.path, fullName);
-    fs.writeFileSync(filePath, buffer, { mode: 0o600 });
+  /** Move a finished upload into the feed. `from` is the kind of device that sent it. */
+  addItem(filename: string, uploadPath: string, from?: string): void {
+    const fullName = availableName(safeFileName(filename), fs.readdirSync(this.path));
+    fs.chmodSync(uploadPath, 0o600);
+    fs.renameSync(uploadPath, path.join(this.path, fullName));
 
     // Remove any existing name override for this item
     if (this.config.itemNameOverrides[fullName]) {
@@ -214,19 +179,24 @@ export class Feed {
       this.config.write();
     }
 
-    const publicItem = this.getPublicItem(fullName);
-
     if (this.websocketManager) {
-      this.websocketManager.notifyAdd(publicItem);
+      this.websocketManager.notifyAdd(this.getPublicItem(fullName));
     }
 
-    if (this.notificationSettings && this.config.Subscriptions.length > 0) {
-      sendPushNotification(
-        this.name(),
-        this.config.Subscriptions,
-        this.notificationSettings,
-      ).catch((err) => console.error('Error sending push notification:', err));
+    // The sending device does not need to hear about its own file.
+    const subscriptions = this.config.Subscriptions.filter(sub => !from || sub.device !== from);
+    if (this.notificationSettings && subscriptions.length > 0) {
+      sendPushNotification(this.name(), fullName, subscriptions, this.notificationSettings)
+        .then(expired => this.forgetSubscriptions(expired))
+        .catch(err => console.error('Error sending push notification:', err));
     }
+  }
+
+  private forgetSubscriptions(expired: PushSubscription[]): void {
+    if (expired.length === 0) return;
+    // Reload: the configuration may have changed while notifications were in flight.
+    const config = FeedConfig.load(this.path);
+    for (const subscription of expired) config.deleteSubscription(subscription);
   }
 
   removeItem(itemName: string, notify: boolean): void {

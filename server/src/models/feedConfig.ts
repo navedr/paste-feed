@@ -94,18 +94,13 @@ export class FeedConfig {
   }
 
   addSubscription(sub: PushSubscription): void {
-    const exists = this.Subscriptions.some(
-      (t) => t.endpoint === sub.endpoint && t.keys.auth === sub.keys.auth && t.keys.p256dh === sub.keys.p256dh,
-    );
-    if (exists) return;
+    this.Subscriptions = this.Subscriptions.filter(t => t.endpoint !== sub.endpoint);
     this.Subscriptions.push(sub);
     this.write();
   }
 
   deleteSubscription(sub: PushSubscription): void {
-    this.Subscriptions = this.Subscriptions.filter(
-      (t) => !(t.endpoint === sub.endpoint && t.keys.auth === sub.keys.auth && t.keys.p256dh === sub.keys.p256dh),
-    );
+    this.Subscriptions = this.Subscriptions.filter(t => t.endpoint !== sub.endpoint);
     this.write();
   }
 }

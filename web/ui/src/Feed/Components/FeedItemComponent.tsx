@@ -5,7 +5,6 @@ import { notifications } from "@mantine/notifications";
 import {
     IconCheck,
     IconClipboardCopy,
-    IconDownload,
     IconFile,
     IconPhoto,
     IconTrash,
@@ -14,10 +13,11 @@ import {
 } from "@tabler/icons-react";
 
 import { copyImageItem, FeedItemContext, FeedItemImageComponent, FeedItemTextComponent } from ".";
-import { Connector, FeedItem } from "../";
+import { Connector, FeedItem, isTextPreview } from "../";
 
 import { defaultNotificationProps } from "../config";
 import { ConfirmPopoverButton } from "./ConfirmPopoverButton";
+import { SaveItemButton } from "./SaveItemButton";
 
 export interface FeedItemHeadingComponentProps {
     onDelete?: (item: FeedItem) => void;
@@ -59,7 +59,7 @@ function HeadingComponent(props: FeedItemHeadingComponentProps) {
 
     const { type, date, name = "", displayName = "" } = item || {};
 
-    const nameToShow = useMemo(() => displayName || name.split(".")[0], [displayName, name]);
+    const nameToShow = useMemo(() => displayName || name, [displayName, name]);
 
     // Start editing mode
     const handleStartEdit = () => {
@@ -154,6 +154,7 @@ function HeadingComponent(props: FeedItemHeadingComponentProps) {
                                 <UnstyledButton
                                     onClick={handleStartEdit}
                                     style={{
+                                        overflowWrap: "anywhere",
                                         borderBottom: "1px dashed #ccc",
                                         paddingBottom: "2px",
                                     }}>
@@ -171,18 +172,8 @@ function HeadingComponent(props: FeedItemHeadingComponentProps) {
                         ) : (
                             <>
                                 <Chip>{moment(date).fromNow()}</Chip>
-                                {type === 2 ? (
-                                    <Button
-                                        component="a"
-                                        href={
-                                            "/api/feeds/" + encodeURIComponent(item.feed.name) + "/items/" + item.name
-                                        }
-                                        size="xs"
-                                        leftSection={<IconDownload size={14} />}
-                                        variant="default">
-                                        Download
-                                    </Button>
-                                ) : (
+                                <SaveItemButton item={item} />
+                                {(type === 1 || isTextPreview(item)) && (
                                     <Button
                                         onClick={doCopyItem}
                                         size="xs"
@@ -219,7 +210,7 @@ export function FeedItemComponent(props: FeedItemComponentProps) {
     const [textContent, setTextContent] = useState<string | undefined>(undefined);
 
     useEffect(() => {
-        if (item && item!.type === 0) {
+        if (item && isTextPreview(item)) {
             Connector.GetItem(item!).then(text => {
                 setTextContent(text);
             });

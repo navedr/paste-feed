@@ -1,4 +1,4 @@
-import { FeedItem } from "../";
+import { FeedItem, itemUrl } from "../";
 
 export const copyImageItem = (item: FeedItem) => {
     return new Promise((resolve, reject) => {
@@ -20,7 +20,7 @@ export const copyImageItem = (item: FeedItem) => {
             };
             img.onload = imageLoaded;
         });
-        img.src = "/api/feeds/" + encodeURIComponent(item.feed.name) + "/items/" + item.name;
+        img.src = itemUrl(item);
 
         const mime = "image/png";
         navigator.clipboard

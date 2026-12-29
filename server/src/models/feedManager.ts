@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Feed } from './feed.js';
+import { InvalidFeedNameError } from '../utils/errors.js';
 import type { NotificationSettings } from './types.js';
 
 export class FeedManager {
@@ -14,8 +15,18 @@ export class FeedManager {
     this.websocketManager = websocketManager;
   }
 
+  /** Uploads land here first. The leading dot keeps it from being usable as a feed. */
+  get uploadPath(): string {
+    return path.join(this.path, '.uploads');
+  }
+
+  feedPath(feedName: string): string {
+    if (!/^[^./\\\0][^/\\\0]*$/.test(feedName)) throw new InvalidFeedNameError();
+    return path.join(this.path, feedName);
+  }
+
   getFeed(feedName: string): Feed {
-    const feedPath = path.join(this.path, feedName);
+    const feedPath = this.feedPath(feedName);
     const feed = Feed.getFeed(feedPath);
     feed.websocketManager = this.websocketManager;
     feed.notificationSettings = this.notificationSettings;
@@ -38,7 +49,7 @@ export class FeedManager {
     }
 
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
       const feedPath = path.join(this.path, entry.name);
       try {
         const feed = Feed.getFeed(feedPath);

@@ -1,89 +1,26 @@
+export const notificationsSupported = () =>
+    "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
 if ("serviceWorker" in navigator) {
-    navigator.serviceWorker
-        .register("/service-worker.js")
-        .then(registration => {
-            if (!registration) {
-                return;
-            }
-        })
-        .catch(error => {
-            console.error("Service Worker registration failed:", error);
-        });
-}
-
-export function Subscribe(vapid: string): Promise<PushSubscription> {
-    return new Promise((resolve, reject) => {
-        if (!vapid) {
-            reject("VAPID not declared");
-        }
-
-        navigator.serviceWorker
-            .getRegistration()
-            .then(registration => {
-                if (!registration) {
-                    return;
-                }
-                registration.pushManager
-                    .subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(vapid),
-                    })
-                    .then(subscription => {
-                        console.log(subscription);
-                        if (!subscription) {
-                            reject(new Error("Unable to subscribe (empty subscription)"));
-                        }
-                        if (subscription.endpoint === "") {
-                            reject(new Error("Unable to subscribe (empty endpoint)"));
-                        }
-                        resolve(subscription);
-                    });
-            })
-            .catch(err => {
-                reject(err);
-            });
+    navigator.serviceWorker.register("/service-worker.js").catch(error => {
+        console.error("Service Worker registration failed:", error);
     });
 }
 
-export function Unsubscribe(): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-        navigator.serviceWorker.ready
-            .then(registration => {
-                return registration.pushManager.getSubscription();
-            })
-            .then(function (subscription) {
-                if (!subscription) {
-                    reject(new Error("Unable to unsubscribe (empty subscription)"));
-                    return;
-                }
-                subscription.unsubscribe();
-                resolve(true);
-            })
-            .catch(err => {
-                console.error(err);
-                reject(err);
-            });
-    });
+export async function CurrentSubscription(): Promise<PushSubscription | null> {
+    return (await navigator.serviceWorker.ready).pushManager.getSubscription();
 }
 
-export function Subscribed(): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-        navigator.serviceWorker.ready
-            .then(registration => {
-                return registration.pushManager.getSubscription();
-            })
-            .then(function (subscription) {
-                if (!subscription) {
-                    resolve(false);
-                    return;
-                }
-                resolve(true);
-            })
-            .catch(err => {
-                console.error(err);
-                reject(err);
-            });
-    });
+/** Must be called directly from a tap: iPhones refuse to ask for permission otherwise. */
+export async function Subscribe(vapid: string): Promise<PushSubscription> {
+    if ((await Notification.requestPermission()) !== "granted") {
+        throw new Error("Notifications are blocked. Allow them for Paste Feed in your device settings.");
+    }
+    const { pushManager } = await navigator.serviceWorker.ready;
+    return (
+        (await pushManager.getSubscription()) ??
+        pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapid) })
+    );
 }
 
 function urlBase64ToUint8Array(base64String: string) {

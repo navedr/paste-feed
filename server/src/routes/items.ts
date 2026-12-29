@@ -4,19 +4,27 @@ import { FeedManager } from '../models/feedManager.js';
 import { getSecret } from '../middleware/auth.js';
 import { AppError } from '../utils/errors.js';
 
+// Only types a browser can show without running anything from the file.
+// Everything else, such as HTML or SVG, is served as plain bytes.
+const CONTENT_TYPES: Record<string, string> = {
+  '.txt': 'text/plain',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.heic': 'image/heic',
+  '.heif': 'image/heif',
+  '.mov': 'video/quicktime',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/x-m4v',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.pdf': 'application/pdf',
+};
+
 function getContentType(itemName: string): string {
-  const ext = path.extname(itemName).toLowerCase();
-  switch (ext) {
-    case '.txt':
-      return 'text/plain';
-    case '.png':
-      return 'image/png';
-    case '.jpg':
-    case '.jpeg':
-      return 'image/jpeg';
-    default:
-      return 'application/octet-stream';
-  }
+  return CONTENT_TYPES[path.extname(itemName).toLowerCase()] ?? 'application/octet-stream';
 }
 
 export function itemsRouter(feedManager: FeedManager): Router {
@@ -30,9 +38,14 @@ export function itemsRouter(feedManager: FeedManager): Router {
       const { secret } = getSecret(req);
       const feed = feedManager.getFeedWithAuth(feedName, secret);
 
-      const data = feed.getItemData(itemName);
+      const filePath = feed.getItemPath(itemName);
+      if (req.query.download) res.attachment(itemName);
       res.set('Content-Type', getContentType(itemName));
-      res.send(data);
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Cache-Control', 'private, no-cache');
+      res.sendFile(path.basename(filePath), { root: path.dirname(filePath), dotfiles: 'allow', cacheControl: false }, err => {
+        if (err && !res.headersSent) res.sendStatus(500);
+      });
     } catch (err) {
       if (err instanceof AppError) {
         res.status(err.statusCode).send(err.message);

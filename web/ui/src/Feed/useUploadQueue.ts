@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Y } from "../FeedClient";
+import { isIPhone } from "../device";
 
 export interface UploadJob {
     id: string;
@@ -42,9 +43,9 @@ export function useUploadQueue(feedName: string, onSaved?: () => void) {
         update({ status: "uploading", progress: 0, error: undefined });
         const form = new FormData();
         form.append("file", job.file);
-        Y.post("/feeds/" + encodeURIComponent(job.feedName), form, {
+        Y.post("/feeds/" + encodeURIComponent(job.feedName) + (isIPhone() ? "?from=iphone" : ""), form, {
             signal: controller.signal,
-            timeout: 120000,
+            timeout: 30 * 60 * 1000,
             onUploadProgress: event => update({ progress: Math.min(100, Math.round((event.progress ?? 0) * 100)) }),
         }).then(() => {
             if (disposed) return;

@@ -7,7 +7,7 @@ import { createServer } from './server.js';
 const port = parseInt(process.env.FEED_HTTP_PORT || '8080', 10);
 const listenAddr = process.env.FEED_LISTEN_ADDR || '0.0.0.0';
 const dataDir = process.env.FEED_DATA_DIR || './data';
-const maxUploadMB = parseInt(process.env.FEED_MAX_UPLOAD_SIZE || '5', 10);
+const maxUploadMB = parseInt(process.env.FEED_MAX_UPLOAD_SIZE || '95', 10);
 const masterPin = process.env.MASTER_PIN || null;
 const debug = process.env.DEBUG === 'true' || process.env.DEBUG === '1';
 

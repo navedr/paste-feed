@@ -16,7 +16,8 @@ import {
 } from "./Components";
 import { defaultNotificationProps } from "./config";
 
-import { IconLink, IconHash, IconRefresh } from "@tabler/icons-react";
+import { IconDeviceMobile, IconLink, IconHash, IconRefresh } from "@tabler/icons-react";
+import { PhoneSetupModal } from "./Components/PhoneSetupModal";
 import { PinModal } from "./Components/PinModal";
 import { PinRequest } from "./Components/PinRequest";
 import { Connector } from "./FeedConnector";
@@ -33,6 +34,7 @@ export function FeedFeed() {
     const [empty, setEmpty] = useState<boolean>(false);
 
     const [pinModalOpen, setPinModalOpen] = useState(false);
+    const [phoneSetupOpen, setPhoneSetupOpen] = useState(false);
     const [authenticated, setAuthenticated] = useState<boolean | undefined>(undefined);
     const [vapid, setVapid] = useState<string | undefined>(undefined);
 
@@ -156,6 +158,14 @@ export function FeedFeed() {
                                 <IconRefresh style={{ width: "70%", height: "70%" }} stroke={1.5} />
                             </ActionIcon>
                             {vapid && <NotificationToggleComponent vapid={vapid} feedName={feedName} />}
+                            <ActionIcon
+                                size="md"
+                                variant="outline"
+                                aria-label="Set up iPhone sharing"
+                                title="Set up iPhone sharing"
+                                onClick={() => setPhoneSetupOpen(true)}>
+                                <IconDeviceMobile style={{ width: "70%", height: "70%" }} stroke={1.5} />
+                            </ActionIcon>
                             <Menu trigger="hover" position="bottom-end" withArrow arrowPosition="center">
                                 <Menu.Target>
                                     <ActionIcon size="md" variant="outline" aria-label="Menu" onClick={copyLink}>
@@ -177,6 +187,12 @@ export function FeedFeed() {
                             </Menu>
                         </Group>
                     </Group>
+                    <PhoneSetupModal
+                        opened={phoneSetupOpen}
+                        onClose={() => setPhoneSetupOpen(false)}
+                        feedName={feedName}
+                        secret={secret}
+                    />
                     <PinModal opened={pinModalOpen} setOpened={() => setPinModalOpen(false)} setPIN={setPIN} />
 
                     <PasteCardComponent key={feedName} uploadContainer={uploadContainer} onSaved={() => feedItemsRef.current?.refreshItems()} />

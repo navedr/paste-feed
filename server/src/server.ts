@@ -12,6 +12,13 @@ import { subscriptionsRouter } from './routes/subscriptions.js';
 import { secretsRouter } from './routes/secrets.js';
 import { setupWebSocket } from './routes/websocket.js';
 
+/** Shortcuts carry the feed secret in their address; keep it out of the logs. */
+export function redactSecret(url: string): string {
+  return url.replace(/([?&]secret=)[^&]*/gi, '$1***');
+}
+
+morgan.token('url', req => redactSecret((req as express.Request).originalUrl || req.url || ''));
+
 interface ServerConfig {
   feedManager: FeedManager;
   wsManager: WebSocketManager;
@@ -55,14 +62,20 @@ export function createServer(config: ServerConfig): { app: express.Express; serv
 
   // Static files
   const uiDist = path.resolve(config.uiDistPath);
-  app.use(express.static(uiDist));
+  app.use(express.static(uiDist, {
+    setHeaders: (res, filePath) => {
+      // Cloudflare would otherwise tell browsers to keep these for hours after an update.
+      if (/(service-worker\.js|\.webmanifest|\.html)$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
+    },
+  }));
 
   // SPA fallback
   app.get('*', (_req, res) => {
     res.sendFile(path.join(uiDist, 'index.html'));
   });
 
-  const server = createHttpServer(app);
+  // A 95 MB file on a slow connection needs longer than Node's default of five minutes.
+  const server = createHttpServer({ requestTimeout: 30 * 60 * 1000 }, app);
   const disposeWebSockets = setupWebSocket(server, config.wsManager, config.feedManager);
 
   let closing: Promise<void> | undefined;

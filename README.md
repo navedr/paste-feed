@@ -37,6 +37,24 @@ feed. You will be prompted for the PIN to unlock it.
 
 ![Screenshot](assets/screenshot.png)
 
+### iPhone sharing
+
+Open a feed and choose **Set up iPhone sharing** for step-by-step instructions:
+
+- **iPhone to Mac:** a shortcut in the iPhone share menu posts files to
+  `/api/feeds/<feed>?secret=<secret>&from=iphone` as a form field named `file`.
+- **Mac to iPhone:** add the feed to the iPhone Home Screen, open it from there
+  and turn on the bell. Tapping a notification opens the feed, where **Save or
+  share** hands the file to the iPhone share menu. Notifications need https.
+
+`from=iphone` stops iPhones being notified about files an iPhone sent.
+
+### Creating feeds
+
+New feeds can only be created by connecting to the server directly, such as from
+your home network. Requests that arrive through Cloudflare or another reverse
+proxy (recognised by the headers it adds) can use existing feeds only.
+
 ### Caveats
 
 This is just a side project I'm working on, so there is probably lots of issues.
@@ -105,7 +123,7 @@ registry image.
 | `FEED_DATA_DIR` | `/data` in Docker; `./data` locally | Persistent feed and configuration directory. |
 | `FEED_HTTP_PORT` | `8080` | Server TCP port. |
 | `FEED_LISTEN_ADDR` | `0.0.0.0` | Bind address. |
-| `FEED_MAX_UPLOAD_SIZE` | `5` | Maximum file size in MiB; one file per upload. |
+| `FEED_MAX_UPLOAD_SIZE` | `95` | Maximum file size in MiB; one file per upload. Cloudflare refuses requests over 100 MB. |
 | `MASTER_PIN` | unset | Optional four-digit PIN that unlocks every feed. |
 
 Set overrides in Compose's `environment` section or with `docker run -e`.

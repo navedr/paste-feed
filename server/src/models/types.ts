@@ -7,6 +7,7 @@ export enum FeedItemType {
 export interface PublicFeedItem {
   name: string;
   date: string;
+  size: number;
   type: FeedItemType;
   feed: { name: string; secret?: string };
   displayName?: string;
@@ -26,6 +27,7 @@ export interface PushSubscription {
     auth: string;
     p256dh: string;
   };
+  device?: string;
 }
 
 export interface PIN {
@@ -50,18 +52,14 @@ export interface FeedNotification {
   item: PublicFeedItem;
 }
 
-export interface FileTypeInfo {
-  fileExtension: string;
-  fileNameTemplate: string;
-}
-
 export function getItemType(fileName: string): FeedItemType {
-  const ext = fileName.substring(fileName.lastIndexOf('.'));
+  const ext = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
   switch (ext) {
     case '.txt':
       return FeedItemType.Text;
     case '.png':
     case '.jpg':
+    case '.jpeg':
       return FeedItemType.Image;
     default:
       return FeedItemType.Binary;

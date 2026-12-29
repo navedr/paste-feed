@@ -155,6 +155,13 @@ export const FeedItemsComponent = forwardRef<FeedItemsComponentHandle, FeedItems
                 setConnection("Reconnecting");
                 connect();
             }
+            // iPhones silently drop the connection of an app left in the background.
+            let hiddenAt = 0;
+            function visibilityChanged() {
+                if (document.visibilityState === "hidden") hiddenAt = Date.now();
+                else if (hiddenAt && Date.now() - hiddenAt > 15000 && navigator.onLine) wentOnline();
+            }
+            document.addEventListener("visibilitychange", visibilityChanged);
             window.addEventListener("offline", wentOffline);
             window.addEventListener("online", wentOnline);
             setFeedItems([]);
@@ -163,6 +170,7 @@ export const FeedItemsComponent = forwardRef<FeedItemsComponentHandle, FeedItems
             connect();
             return () => {
                 disposed = true;
+                document.removeEventListener("visibilitychange", visibilityChanged);
                 window.removeEventListener("offline", wentOffline);
                 window.removeEventListener("online", wentOnline);
                 clearTimeout(retryTimer);
@@ -174,7 +182,7 @@ export const FeedItemsComponent = forwardRef<FeedItemsComponentHandle, FeedItems
 
         // Filter items based on search term
         const filteredItems = feedItems.filter(item =>
-            !!searchTerm ? item.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) : true,
+            !!searchTerm ? (item.displayName || item.name).toLowerCase().includes(searchTerm.toLowerCase()) : true,
         );
 
         const connectionStatus = (

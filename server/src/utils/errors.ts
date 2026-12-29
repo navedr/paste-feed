@@ -15,6 +15,20 @@ export class FeedNotFoundError extends AppError {
   }
 }
 
+export class InvalidFeedNameError extends AppError {
+  constructor() {
+    super('invalid feed name', 400);
+    this.name = 'InvalidFeedNameError';
+  }
+}
+
+export class FeedCreationForbiddenError extends AppError {
+  constructor() {
+    super('new feeds can only be created from the home network', 403);
+    this.name = 'FeedCreationForbiddenError';
+  }
+}
+
 export class InvalidSecretError extends AppError {
   constructor() {
     super('invalid Secret', 401);
